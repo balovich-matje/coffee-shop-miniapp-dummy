@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Кофе & Ко</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    /* ─── Reset & Base ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #1a1008;
+      --bg-card:     #231608;
+      --bg-sheet:    #1f1409;
+      --bg-tab:      #2a1c0d;
+      --text:        #f5e6d0;
+      --text-muted:  #9e7e5e;
+      --accent:      #c8813a;
+      --accent-dark: #a3672c;
+      --accent-glow: rgba(200,129,58,0.18);
+      --border:      rgba(200,129,58,0.18);
+      --success:     #4caf7d;
+      --radius-card: 16px;
+      --radius-btn:  12px;
+      --tg-theme-bg-color: var(--bg);
+      --tg-theme-text-color: var(--text);
+      --tg-theme-button-color: var(--accent);
+      --tg-theme-button-text-color: #fff;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    /* ─── App Shell ─────────────────────────────────────────── */
+    #app {
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ─── Screens ───────────────────────────────────────────── */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      transition: transform 0.36s cubic-bezier(0.4, 0, 0.2, 1),
+                  opacity  0.36s cubic-bezier(0.4, 0, 0.2, 1);
+      will-change: transform, opacity;
+    }
+
+    .screen.hidden   { transform: translateX(100%); opacity: 0; pointer-events: none; }
+    .screen.active   { transform: translateX(0);    opacity: 1; }
+    .screen.exit-left{ transform: translateX(-30%); opacity: 0; pointer-events: none; }
+
+    /* ─── Home Screen ───────────────────────────────────────── */
+    #home {
+      overflow: hidden;
+    }
+
+    .home-header {
+      padding: 20px 20px 0;
+      flex-shrink: 0;
+    }
+
+    .home-header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: var(--text);
+      line-height: 1.1;
+    }
+
+    .home-header h1 span {
+      color: var(--accent);
+    }
+
+    .home-header p {
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    /* ─── Category Tabs ─────────────────────────────────────── */
+    .tabs-wrapper {
+      padding: 16px 0 0;
+      flex-shrink: 0;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      padding: 0 20px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+
+    .tab {
+      flex-shrink: 0;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1.5px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.22s ease;
+      -webkit-tap-highlight-color: transparent;
+      white-space: nowrap;
+    }
+
+    .tab.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(200,129,58,0.35);
+    }
+
+    .tabs-underline {
+      height: 1px;
+      background: var(--border);
+      margin-top: 14px;
+    }
+
+    /* ─── Product Grid ──────────────────────────────────────── */
+    .product-grid-wrap {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 100px;
+    }
+    .product-grid-wrap::-webkit-scrollbar { display: none; }
+
+    .category-section { display: none; }
+    .category-section.visible { display: block; }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 16px 16px 0;
+    }
+
+    /* ─── Product Card ──────────────────────────────────────── */
+    .product-card {
+      background: var(--bg-card);
+      border-radius: var(--radius-card);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      -webkit-tap-highlight-color: transparent;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .product-card:active {
+      transform: scale(0.96);
+    }
+
+    .product-card-img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      display: block;
+      background: #2a1c0d;
+    }
+
+    .product-card-body {
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .product-card-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.3;
+    }
+
+    .product-card-price {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .btn-add {
+      margin-top: auto;
+      width: 100%;
+      padding: 8px 0;
+      border-radius: var(--radius-btn);
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.14s ease;
+      -webkit-tap-highlight-color: transparent;
+      letter-spacing: 0.2px;
+    }
+
+    .btn-add:active {
+      transform: scale(0.93);
+      background: var(--accent-dark);
+    }
+
+    /* ─── Floating Cart Button ──────────────────────────────── */
+    #cart-fab {
+      position: fixed;
+      bottom: 24px;
+      right: 20px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 6px 24px rgba(200,129,58,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 200;
+      border: none;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #cart-fab:active {
+      transform: scale(0.91);
+      box-shadow: 0 3px 12px rgba(200,129,58,0.3);
+    }
+
+    #cart-fab svg {
+      width: 24px;
+      height: 24px;
+      fill: #fff;
+    }
+
+    #cart-fab.hidden {
+      transform: scale(0);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .cart-badge {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      min-width: 20px;
+      height: 20px;
+      border-radius: 10px;
+      background: #ff4757;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px;
+      border: 2px solid var(--bg);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .cart-badge.pop {
+      animation: badge-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes badge-pop {
+      0%   { transform: scale(1); }
+      50%  { transform: scale(1.45); }
+      100% { transform: scale(1); }
+    }
+
+    /* ─── Detail Screen ─────────────────────────────────────── */
+    #detail {
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    .detail-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .detail-scroll::-webkit-scrollbar { display: none; }
+
+    .detail-header {
+      display: flex;
+      align-items: center;
+      padding: 14px 16px;
+      gap: 12px;
+      flex-shrink: 0;
+      background: var(--bg);
+    }
+
+    .btn-back {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--bg-tab);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s;
+    }
+    .btn-back:active { background: var(--accent-dark); }
+    .btn-back svg { width: 18px; height: 18px; stroke: var(--text); fill: none; }
+
+    .detail-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .detail-img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      display: block;
+      background: #2a1c0d;
+    }
+
+    .detail-body {
+      padding: 20px 20px 32px;
+    }
+
+    .detail-name {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .detail-price {
+      margin-top: 6px;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .detail-desc {
+      margin-top: 12px;
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.65;
+    }
+
+    .detail-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 20px 0;
+    }
+
+    .qty-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      justify-content: center;
+    }
+
+    .qty-label {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      flex: 1;
+    }
+
+    .qty-controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: var(--bg-tab);
+      border-radius: 14px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+    }
+
+    .qty-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      font-size: 20px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.14s;
+      -webkit-tap-highlight-color: transparent;
+      font-weight: 400;
+    }
+    .qty-btn:active { transform: scale(0.88); background: var(--accent-dark); }
+
+    .qty-num {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      min-width: 24px;
+      text-align: center;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 16px;
+      border-radius: var(--radius-btn);
+      background: var(--accent);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      margin-top: 24px;
+      box-shadow: 0 4px 20px rgba(200,129,58,0.35);
+      transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+      -webkit-tap-highlight-color: transparent;
+      letter-spacing: 0.2px;
+    }
+    .btn-primary:active {
+      transform: scale(0.97);
+      background: var(--accent-dark);
+      box-shadow: 0 2px 10px rgba(200,129,58,0.2);
+    }
+
+    /* ─── Cart Bottom Sheet ─────────────────────────────────── */
+    #cart-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 300;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      backdrop-filter: blur(2px);
+    }
+    #cart-overlay.visible {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    #cart-sheet {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--bg-sheet);
+      border-radius: 24px 24px 0 0;
+      z-index: 310;
+      transform: translateY(100%);
+      transition: transform 0.38s cubic-bezier(0.4, 0, 0.2, 1);
+      max-height: 88dvh;
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--border);
+    }
+    #cart-sheet.open {
+      transform: translateY(0);
+    }
+
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.18);
+      margin: 10px auto 0;
+      flex-shrink: 0;
+    }
+
+    .sheet-header {
+      padding: 14px 20px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sheet-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .sheet-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--bg-tab);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .sheet-close svg { width: 14px; height: 14px; stroke: var(--text-muted); fill: none; }
+
+    .cart-items {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding: 12px 0;
+    }
+    .cart-items::-webkit-scrollbar { display: none; }
+
+    .cart-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      gap: 10px;
+    }
+    .cart-empty svg { width: 48px; height: 48px; opacity: 0.25; fill: var(--text); }
+    .cart-empty p { color: var(--text-muted); font-size: 14px; }
+
+    .cart-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 20px;
+      transition: background 0.15s;
+    }
+
+    .cart-item-img {
+      width: 52px;
+      height: 52px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: var(--bg-tab);
+      flex-shrink: 0;
+    }
+
+    .cart-item-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .cart-item-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cart-item-price {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .cart-item-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .cart-qty-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--bg-tab);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.14s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .cart-qty-btn:active { background: var(--accent); }
+
+    .cart-qty-num {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      min-width: 16px;
+      text-align: center;
+    }
+
+    .cart-footer {
+      padding: 14px 20px 28px;
+      flex-shrink: 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .cart-total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .cart-total-label {
+      font-size: 15px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .cart-total-price {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* ─── Success Screen ────────────────────────────────────── */
+    #success {
+      z-index: 20;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 32px;
+      text-align: center;
+    }
+
+    .success-icon {
+      font-size: 64px;
+      line-height: 1;
+      margin-bottom: 24px;
+      animation: success-bounce 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    @keyframes success-bounce {
+      0%   { transform: scale(0); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .success-title {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .success-title span {
+      color: var(--accent);
+    }
+
+    .success-sub {
+      margin-top: 12px;
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      max-width: 260px;
+    }
+
+    .success-decoration {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .success-decoration::before,
+    .success-decoration::after {
+      content: '';
+      position: absolute;
+      border-radius: 50%;
+      background: var(--accent-glow);
+    }
+
+    .success-decoration::before {
+      width: 300px;
+      height: 300px;
+      top: -80px;
+      right: -80px;
+    }
+
+    .success-decoration::after {
+      width: 200px;
+      height: 200px;
+      bottom: -60px;
+      left: -60px;
+    }
+
+    .success-content {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ─── Shimmer placeholder ───────────────────────────────── */
+    @keyframes shimmer {
+      0%   { background-position: -200% 0; }
+      100% { background-position:  200% 0; }
+    }
+    .img-placeholder {
+      background: linear-gradient(90deg, #2a1c0d 25%, #3a2810 50%, #2a1c0d 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s ease-in-out infinite;
+    }
+
+    /* ─── Utility ───────────────────────────────────────────── */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ══════════════════ HOME SCREEN ══════════════════ -->
+  <div id="home" class="screen active">
+
+    <div class="home-header">
+      <h1>Кофе <span>&</span> Ко</h1>
+      <p>Всё что нужно для хорошего дня</p>
+    </div>
+
+    <div class="tabs-wrapper">
+      <div class="tabs" role="tablist">
+        <button class="tab active" role="tab" data-cat="coffee">Кофе</button>
+        <button class="tab" role="tab" data-cat="desserts">Десерты</button>
+        <button class="tab" role="tab" data-cat="cold">Холодные напитки</button>
+      </div>
+      <div class="tabs-underline"></div>
+    </div>
+
+    <div class="product-grid-wrap">
+
+      <!-- Кофе -->
+      <div class="category-section visible" id="cat-coffee">
+        <div class="product-grid">
+          <div class="product-card" data-id="cappuccino">
+            <img class="product-card-img img-placeholder" src="images/cappuccino-1.jpg" alt="Капучино" loading="lazy" />
+            <div class="product-card-body">
+              <div class="product-card-name">Капучино</div>
+              <div class="product-card-price">280 ₽</div>
+              <button class="btn-add" data-id="cappuccino">Добавить</button>
+            </div>
+          </div>
+          <div class="product-card" data-id="latte">
+            <img class="product-card-img img-placeholder" src="images/latte-1.jpg" alt="Латте" loading="lazy" />
+            <div class="product-card-body">
+              <div class="product-card-name">Латте</div>
+              <div class="product-card-price">300 ₽</div>
+              <button class="btn-add" data-id="latte">Добавить</button>
+            </div>
+          </div>
+          <div class="product-card" data-id="raf">
+            <img class="product-card-img img-placeholder" src="images/raf-1.jpg" alt="Раф" loading="lazy" />
+            <div class="product-card-body">
+              <div class="product-card-name">Раф</div>
+              <div class="product-card-price">320 ₽</div>
+              <button class="btn-add" data-id="raf">Добавить</button>
+            </div>
+          </div>
+          <div class="product-card" data-id="ice-latte">
+            <img class="product-card-img img-placeholder" src="images/ice-latte-1.jpg" alt="Айс Латте" loading="lazy" />
+            <div class="product-card-body">
+              <div class="product-card-name">Айс Латте</div>
+              <div class="product-card-price">300 ₽</div>
+              <button class="btn-add" data-id="ice-latte">Добавить</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Десерты -->
+      <div class="category-section" id="cat-desserts">
+        <div class="product-grid">
+          <div class="product-card" data-id="cheesecake">
+            <img class="product-card-img img-placeholder" src="images/cheesecake-1.jpg" alt="Чизкейк" loading="lazy" />
+            <div class="product-card-body">
+              <div class="product-card-name">Чизкейк</div>
+              <div class="product-card-price">350 ₽</div>
+              <button class="btn-add" data-id="cheesecake">Добавить</button>
+            </div>
+          </div>
+          <div class="product-card" data-id="tiramisu">
+            <img class="product-card-img img-placeholder" src="images/tiramisu-1.jpg" alt="Тирамису" loading="lazy" />
+            <div class="product-card-body">
+              <div class="product-card-name">Тирамису</div>
+              <div class="product-card-price">370 ₽</div>
+              <button class="btn-add" data-id="tiramisu">Добавить</button>
+            </div>
+          </div>
+          <div class="product-card" data-id="croissant">
+            <img class="product-card-img img-placeholder" src="images/croissant-1.jpg" alt="Круассан" loading="lazy" />
+            <div class="product-card-body">
+              <div class="product-card-name">Круассан</div>
+              <div class="product-card-price">220 ₽</div>
+              <button class="btn-add" data-id="croissant">Добавить</button>
+            </div>
+          </div>
+          <div class="product-card" data-id="brownie">
+            <img class="product-card-img img-placeholder" src="images/brownie-1.jpg" alt="Брауни" loading="lazy" />
+            <div class="product-card-body">
+              <div class="product-card-name">Брауни</div>
+              <div class="product-card-price">250 ₽</div>
+              <button class="btn-add" data-id="brownie">Добавить</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Холодные напитки -->
+      <div class="category-section" id="cat-cold">
+        <div class="product-grid">
+          <div class="product-card" data-id="matcha">
+            <img class="product-card-img img-placeholder" src="images/matcha-1.jpg" alt="Матча Латте" loading="lazy" />
+            <div class="product-card-body">
+              <div class="product-card-name">Матча Латте</div>
+              <div class="product-card-price">310 ₽</div>
+              <button class="btn-add" data-id="matcha">Добавить</button>
+            </div>
+          </div>
+          <div class="product-card" data-id="lemonade">
+            <img class="product-card-img img-placeholder" src="images/lemonade-1.jpg" alt="Лимонад" loading="lazy" />
+            <div class="product-card-body">
+              <div class="product-card-name">Лимонад</div>
+              <div class="product-card-price">260 ₽</div>
+              <button class="btn-add" data-id="lemonade">Добавить</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /product-grid-wrap -->
+  </div><!-- /home -->
+
+  <!-- ══════════════════ DETAIL SCREEN ══════════════════ -->
+  <div id="detail" class="screen hidden">
+    <div class="detail-header">
+      <button class="btn-back" id="btn-back" aria-label="Назад">
+        <svg viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 18l-6-6 6-6"/>
+        </svg>
+      </button>
+      <span class="detail-title" id="detail-title-text">Продукт</span>
+    </div>
+    <div class="detail-scroll">
+      <img class="detail-img img-placeholder" id="detail-img" src="" alt="" />
+      <div class="detail-body">
+        <div class="detail-name" id="detail-name"></div>
+        <div class="detail-price" id="detail-price"></div>
+        <div class="detail-desc" id="detail-desc"></div>
+        <div class="detail-divider"></div>
+        <div class="qty-row">
+          <span class="qty-label">Количество</span>
+          <div class="qty-controls">
+            <button class="qty-btn" id="qty-minus" aria-label="Уменьшить">−</button>
+            <span class="qty-num" id="qty-num">1</span>
+            <button class="qty-btn" id="qty-plus" aria-label="Увеличить">+</button>
+          </div>
+        </div>
+        <button class="btn-primary" id="btn-add-to-cart">Добавить в корзину</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════ SUCCESS SCREEN ══════════════════ -->
+  <div id="success" class="screen hidden">
+    <div class="success-decoration"></div>
+    <div class="success-content">
+      <div class="success-icon">🎉</div>
+      <div class="success-title">Заказ <span>принят!</span></div>
+      <div class="success-sub">Мы свяжемся с вами в ближайшее время и подготовим всё к вашему приходу.</div>
+      <button class="btn-primary" id="btn-back-home" style="margin-top:36px;max-width:260px;">Вернуться в меню</button>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<!-- ══════════════════ CART FAB ══════════════════ -->
+<button id="cart-fab" class="hidden" aria-label="Корзина">
+  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/>
+  </svg>
+  <span class="cart-badge" id="cart-badge">0</span>
+</button>
+
+<!-- ══════════════════ CART SHEET ══════════════════ -->
+<div id="cart-overlay"></div>
+<div id="cart-sheet" role="dialog" aria-modal="true" aria-label="Корзина">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <span class="sheet-title">Корзина</span>
+    <button class="sheet-close" id="cart-close" aria-label="Закрыть">
+      <svg viewBox="0 0 24 24" stroke-width="2.5" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18"/>
+        <line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+  </div>
+  <div class="cart-items" id="cart-items"></div>
+  <div class="cart-footer">
+    <div class="cart-total-row">
+      <span class="cart-total-label">Итого</span>
+      <span class="cart-total-price" id="cart-total">0 ₽</span>
+    </div>
+    <button class="btn-primary" id="btn-checkout">Оформить заказ</button>
+  </div>
+</div>
+
+<script>
+  // ─── Telegram WebApp init ──────────────────────────────────
+  const tg = window.Telegram?.WebApp;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    tg.setHeaderColor('#1a1008');
+    tg.setBackgroundColor('#1a1008');
+  }
+
+  // ─── Product catalogue ────────────────────────────────────
+  const PRODUCTS = {
+    'cappuccino': {
+      name: 'Капучино',
+      price: 280,
+      img: 'images/cappuccino-1.jpg',
+      desc: 'Классический итальянский капучино с бархатистой молочной пеной и насыщенным эспрессо. Мягкий вкус с лёгкой карамельной ноткой оставит приятное послевкусие. Идеальное начало для вашего утра.'
+    },
+    'latte': {
+      name: 'Латте',
+      price: 300,
+      img: 'images/latte-1.jpg',
+      desc: 'Нежный латте из двойного эспрессо и бархатного парного молока. Деликатный кофейный вкус с молочной сладостью подойдёт тем, кто предпочитает мягкие напитки. Украшен искусством латте-арт.'
+    },
+    'raf': {
+      name: 'Раф',
+      price: 320,
+      img: 'images/raf-1.jpg',
+      desc: 'Авторский раф-кофе со сливками и ванилью — нежный, бархатный и чуть сладкий. Эспрессо вспенивается вместе со сливками, создавая уникальную кремовую текстуру. Настоящий фаворит ценителей.'
+    },
+    'ice-latte': {
+      name: 'Айс Латте',
+      price: 300,
+      img: 'images/ice-latte-1.jpg',
+      desc: 'Освежающий айс латте с холодным молоком и двойным эспрессо на льду. Бодрящий, охлаждающий — то что нужно в жаркий день. Подаётся в высоком стакане с трубочкой.'
+    },
+    'cheesecake': {
+      name: 'Чизкейк',
+      price: 350,
+      img: 'images/cheesecake-1.jpg',
+      desc: 'Нью-йоркский чизкейк на хрустящей основе из печенья с нежнейшим сливочным кремом. Не слишком сладкий, с лёгкой кислинкой. Отлично сочетается с любым кофейным напитком.'
+    },
+    'tiramisu': {
+      name: 'Тирамису',
+      price: 370,
+      img: 'images/tiramisu-1.jpg',
+      desc: 'Классическое итальянское тирамису с савоярди, пропитанными эспрессо, и воздушным кремом маскарпоне. Тает во рту и дарит истинное наслаждение. Присыпан какао-порошком.'
+    },
+    'croissant': {
+      name: 'Круассан',
+      price: 220,
+      img: 'images/croissant-1.jpg',
+      desc: 'Слоёный маслянистый круассан, свежеиспечённый каждое утро. Хрустящая корочка и воздушное тесто внутри — традиции французской булочной в каждом кусочке. Подаётся тёплым.'
+    },
+    'brownie': {
+      name: 'Брауни',
+      price: 250,
+      img: 'images/brownie-1.jpg',
+      desc: 'Насыщенный шоколадный брауни с хрустящей корочкой и тягучей серединкой. Приготовлен на бельгийском тёмном шоколаде. Идеальный выбор для любителей шоколада и насыщенного вкуса.'
+    },
+    'matcha': {
+      name: 'Матча Латте',
+      price: 310,
+      img: 'images/matcha-1.jpg',
+      desc: 'Японский матча-латте из высококачественного зелёного порошка и молока. Мягкий растительный вкус с лёгкой горчинкой и сладким финишем. Богат антиоксидантами и даёт энергию без кофеинового скачка.'
+    },
+    'lemonade': {
+      name: 'Лимонад',
+      price: 260,
+      img: 'images/lemonade-1.jpg',
+      desc: 'Домашний лимонад из свежевыжатых лимонов с мятой и газированной водой. Освежающий, лёгкий и натуральный — без консервантов и красителей. Идеален для утоления жажды в любое время года.'
+    }
+  };
+
+  // ─── State ────────────────────────────────────────────────
+  const cart = {};        // { id: qty }
+  let currentProduct = null;
+  let detailQty = 1;
+  let currentScreen = 'home';
+  let prevScreen = null;
+
+  // ─── DOM refs ─────────────────────────────────────────────
+  const homeEl     = document.getElementById('home');
+  const detailEl   = document.getElementById('detail');
+  const successEl  = document.getElementById('success');
+  const cartFab    = document.getElementById('cart-fab');
+  const cartBadge  = document.getElementById('cart-badge');
+  const cartOverlay= document.getElementById('cart-overlay');
+  const cartSheet  = document.getElementById('cart-sheet');
+  const cartItems  = document.getElementById('cart-items');
+  const cartTotal  = document.getElementById('cart-total');
+
+  // ─── Screen navigation ────────────────────────────────────
+  function showScreen(id) {
+    const screens = { home: homeEl, detail: detailEl, success: successEl };
+    const next = screens[id];
+    const curr = screens[currentScreen];
+
+    if (id === currentScreen) return;
+
+    // slide current left, bring next from right
+    curr.classList.remove('active');
+    curr.classList.add('exit-left');
+    next.classList.remove('hidden', 'exit-left');
+    next.classList.add('active');
+
+    // clean up after transition
+    setTimeout(() => {
+      curr.classList.remove('exit-left');
+      curr.classList.add('hidden');
+    }, 380);
+
+    prevScreen = currentScreen;
+    currentScreen = id;
+
+    // Show/hide FAB (not on success, and not when cart might be obscuring)
+    updateFab();
+  }
+
+  function goBack() {
+    const screens = { home: homeEl, detail: detailEl, success: successEl };
+    const curr = screens[currentScreen];
+    const target = prevScreen || 'home';
+    const prev = screens[target];
+
+    curr.classList.remove('active');
+    curr.classList.add('hidden');
+    prev.classList.remove('hidden', 'exit-left');
+    prev.classList.add('active');
+
+    currentScreen = target;
+    prevScreen = null;
+    updateFab();
+  }
+
+  // ─── FAB visibility ───────────────────────────────────────
+  function updateFab() {
+    const count = cartCount();
+    if (count > 0 && currentScreen !== 'success') {
+      cartFab.classList.remove('hidden');
+    } else {
+      cartFab.classList.add('hidden');
+    }
+  }
+
+  // ─── Tab switching ────────────────────────────────────────
+  const tabs = document.querySelectorAll('.tab');
+  const sections = {
+    coffee:   document.getElementById('cat-coffee'),
+    desserts: document.getElementById('cat-desserts'),
+    cold:     document.getElementById('cat-cold')
+  };
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      const cat = tab.dataset.cat;
+      Object.entries(sections).forEach(([key, el]) => {
+        el.classList.toggle('visible', key === cat);
+      });
+    });
+  });
+
+  // ─── Product card clicks ──────────────────────────────────
+  document.querySelectorAll('.product-card').forEach(card => {
+    card.addEventListener('click', e => {
+      if (e.target.classList.contains('btn-add')) return; // handled separately
+      openDetail(card.dataset.id);
+    });
+  });
+
+  document.querySelectorAll('.btn-add').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      addToCart(btn.dataset.id, 1);
+      animateBtn(btn);
+    });
+  });
+
+  function animateBtn(btn) {
+    btn.style.transform = 'scale(0.90)';
+    setTimeout(() => { btn.style.transform = ''; }, 160);
+  }
+
+  // ─── Detail screen ────────────────────────────────────────
+  function openDetail(id) {
+    const p = PRODUCTS[id];
+    if (!p) return;
+    currentProduct = id;
+    detailQty = 1;
+
+    document.getElementById('detail-title-text').textContent = p.name;
+    document.getElementById('detail-img').src = p.img;
+    document.getElementById('detail-img').alt = p.name;
+    document.getElementById('detail-name').textContent = p.name;
+    document.getElementById('detail-price').textContent = formatPrice(p.price);
+    document.getElementById('detail-desc').textContent = p.desc;
+    document.getElementById('qty-num').textContent = '1';
+
+    showScreen('detail');
+  }
+
+  document.getElementById('btn-back').addEventListener('click', goBack);
+
+  document.getElementById('qty-minus').addEventListener('click', () => {
+    if (detailQty > 1) {
+      detailQty--;
+      document.getElementById('qty-num').textContent = detailQty;
+    }
+  });
+
+  document.getElementById('qty-plus').addEventListener('click', () => {
+    detailQty++;
+    document.getElementById('qty-num').textContent = detailQty;
+  });
+
+  document.getElementById('btn-add-to-cart').addEventListener('click', () => {
+    if (!currentProduct) return;
+    addToCart(currentProduct, detailQty);
+    const btn = document.getElementById('btn-add-to-cart');
+    const orig = btn.textContent;
+    btn.textContent = '✓ Добавлено!';
+    btn.style.background = '#4caf7d';
+    setTimeout(() => {
+      btn.textContent = orig;
+      btn.style.background = '';
+    }, 1100);
+  });
+
+  // ─── Cart logic ───────────────────────────────────────────
+  function addToCart(id, qty) {
+    cart[id] = (cart[id] || 0) + qty;
+    updateBadge();
+    updateFab();
+  }
+
+  function removeFromCart(id) {
+    delete cart[id];
+    updateBadge();
+    updateFab();
+    renderCartItems();
+  }
+
+  function changeCartQty(id, delta) {
+    cart[id] = (cart[id] || 0) + delta;
+    if (cart[id] <= 0) {
+      delete cart[id];
+    }
+    updateBadge();
+    updateFab();
+    renderCartItems();
+  }
+
+  function cartCount() {
+    return Object.values(cart).reduce((s, n) => s + n, 0);
+  }
+
+  function cartSum() {
+    return Object.entries(cart).reduce((s, [id, qty]) => s + PRODUCTS[id].price * qty, 0);
+  }
+
+  function updateBadge() {
+    const count = cartCount();
+    cartBadge.textContent = count;
+    cartBadge.classList.remove('pop');
+    void cartBadge.offsetWidth; // reflow
+    cartBadge.classList.add('pop');
+  }
+
+  function formatPrice(n) {
+    return n.toLocaleString('ru-RU') + ' ₽';
+  }
+
+  // ─── Cart sheet ───────────────────────────────────────────
+  cartFab.addEventListener('click', openCart);
+  cartOverlay.addEventListener('click', closeCart);
+  document.getElementById('cart-close').addEventListener('click', closeCart);
+
+  function openCart() {
+    renderCartItems();
+    cartOverlay.classList.add('visible');
+    cartSheet.classList.add('open');
+  }
+
+  function closeCart() {
+    cartOverlay.classList.remove('visible');
+    cartSheet.classList.remove('open');
+  }
+
+  function renderCartItems() {
+    const entries = Object.entries(cart);
+    cartTotal.textContent = formatPrice(cartSum());
+
+    if (entries.length === 0) {
+      cartItems.innerHTML = `
+        <div class="cart-empty">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/>
+          </svg>
+          <p>Корзина пуста</p>
+        </div>`;
+      return;
+    }
+
+    cartItems.innerHTML = entries.map(([id, qty]) => {
+      const p = PRODUCTS[id];
+      return `
+        <div class="cart-item">
+          <img class="cart-item-img img-placeholder" src="${p.img}" alt="${p.name}" loading="lazy" />
+          <div class="cart-item-info">
+            <div class="cart-item-name">${p.name}</div>
+            <div class="cart-item-price">${formatPrice(p.price * qty)}</div>
+          </div>
+          <div class="cart-item-controls">
+            <button class="cart-qty-btn" data-id="${id}" data-delta="-1">−</button>
+            <span class="cart-qty-num">${qty}</span>
+            <button class="cart-qty-btn" data-id="${id}" data-delta="1">+</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    cartItems.querySelectorAll('.cart-qty-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        changeCartQty(btn.dataset.id, parseInt(btn.dataset.delta));
+      });
+    });
+  }
+
+  // ─── Checkout ─────────────────────────────────────────────
+  document.getElementById('btn-checkout').addEventListener('click', () => {
+    closeCart();
+    setTimeout(() => {
+      // Clear cart
+      Object.keys(cart).forEach(k => delete cart[k]);
+      updateBadge();
+      updateFab();
+      showScreen('success');
+    }, 320);
+  });
+
+  document.getElementById('btn-back-home').addEventListener('click', () => {
+    // Reset to home
+    homeEl.classList.remove('hidden', 'exit-left');
+    homeEl.classList.add('active');
+    detailEl.classList.remove('active', 'exit-left');
+    detailEl.classList.add('hidden');
+    successEl.classList.remove('active', 'exit-left');
+    successEl.classList.add('hidden');
+    prevScreen = null;
+    currentScreen = 'home';
+    updateFab();
+  });
+
+  // ─── Image load: remove shimmer placeholder ───────────────
+  document.querySelectorAll('img').forEach(img => {
+    img.addEventListener('load', () => img.classList.remove('img-placeholder'));
+    img.addEventListener('error', () => img.classList.remove('img-placeholder'));
+  });
+
+  // ─── Swipe down to close cart sheet ──────────────────────
+  let touchStartY = 0;
+  cartSheet.addEventListener('touchstart', e => {
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  cartSheet.addEventListener('touchend', e => {
+    const delta = e.changedTouches[0].clientY - touchStartY;
+    if (delta > 80) closeCart();
+  }, { passive: true });
+</script>
+</body>
+</html>
